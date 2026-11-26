@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookLink Forever | Permanent Chapter Links & QR Studio</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Literary Typography: Lora / Crimson Pro + Plus Jakarta Sans + JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Core Client-Side Libraries (100% Static, Zero Backend) -->
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- LZ-String for Ultra-Compact URL Hash Compression -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+    <!-- PDF.js 3.11.174 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Mammoth.js 1.6.0 for DOCX extraction -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <!-- JSZip for Bulk Chapter QR ZIP Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        serif: ['Lora', 'Crimson Pro', 'serif'],
+                        reader: ['Crimson Pro', 'Lora', 'serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        paper: '#FAF8F5',
+                        ink: '#18181B',
+                        terracotta: {
+                            50: '#FDF5F3',
+                            100: '#FAE7E2',
+                            500: '#C2593F',
+                            600: '#A8462E',
+                            700: '#8C3824',
+                        },
+                        sepia: {
+                            bg: '#F4ECD8',
+                            card: '#FAF4E6',
+                            text: '#433422',
+                            border: '#DFD3B8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-paper text-ink dark:bg-zinc-950 dark:text-zinc-100 min-h-screen flex flex-col font-sans transition-colors duration-200 selection:bg-terracotta-500/20">
+
+    <!-- Toast Notification Container (Replaces alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- =====================================================================
+         VIEW 1: CHAPTER READER VIEW (Triggered when #ch=... is in URL)
+         ===================================================================== -->
+    <div id="chapter-reader-view" class="hidden min-h-screen flex-col transition-colors duration-200">
+        <!-- Sticky Reader Toolbar -->
+        <header id="ch-reader-header" class="sticky top-0 z-30 border-b border-stone-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md transition-colors">
+            <div class="max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="ch-reader-badge" class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-terracotta-100 text-terracotta-700 dark:bg-terracotta-500/20 dark:text-terracotta-100">
+                        Ch. 1
+                    </span>
+                    <span id="ch-reader-book-mini" class="text-xs font-medium truncate opacity-75">
+                        Book Title
+                    </span>
+                </div>
+
+                <!-- Typography & Reading Theme Controls -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <!-- Font Size A- / A+ -->
+                    <div class="flex items-center rounded-xl border border-stone-200 dark:border-zinc-700 overflow-hidden bg-stone-50/80 dark:bg-zinc-800/80">
+                        <button onclick="adjustReaderFont(-2)" class="px-2.5 py-1 text-xs font-semibold hover:bg-stone-200/70 dark:hover:bg-zinc-700 transition-colors" title="Decrease Font Size">A-</button>
+                        <span class="w-px h-3.5 bg-stone-200 dark:bg-zinc-700"></span>
+                        <button onclick="adjustReaderFont(2)" class="px-2.5 py-1 text-xs font-semibold hover:bg-stone-200/70 dark:hover:bg-zinc-700 transition-colors" title="Increase Font Size">A+</button>
+                    </div>
+
+                    <!-- Light / Sepia / Dark Switcher -->
+                    <div class="flex items-center rounded-xl border border-stone-200 dark:border-zinc-700 p-0.5 bg-stone-50/80 dark:bg-zinc-800/80">
+                        <button onclick="setReaderSurface('light')" id="surf-light" class="w-6 h-6 rounded-lg bg-white border border-stone-300 shadow-xs transition-transform" title="Paper Light Mode"></button>
+                        <button onclick="setReaderSurface('sepia')" id="surf-sepia" class="w-6 h-6 rounded-lg bg-[#F4ECD8] border border-[#D4C5A3] mx-0.5 transition-transform" title="Warm Sepia Mode"></button>
+                        <button onclick="setReaderSurface('dark')" id="surf-dark" class="w-6 h-6 rounded-lg bg-zinc-900 border border-zinc-700 transition-transform" title="Night Dark Mode"></button>
+                    </div>
+
+                    <button onclick="showReaderQrModal()" class="p-2 rounded-xl hover:bg-stone-200/60 dark:hover:bg-zinc-800 transition-colors" title="Show Chapter QR">
+                        <i data-lucide="qr-code" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Chapter Reading Canvas -->
+        <main class="flex-grow max-w-3xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-12">
+            <!-- Chapter Hero Header -->
+            <div class="mb-8 pb-6 border-b border-current/10">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-medium opacity-70 mb-3">
+                    <span id="ch-reader-book-title" class="font-semibold">Book Name</span>
+                    <span>•</span>
+                    <span id="ch-reader-author">Author Name</span>
+                    <span>•</span>
+                    <span id="ch-reader-readtime" class="inline-flex items-center gap-1">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i> 3 min read
+                    </span>
+                </div>
+
+                <h1 id="ch-reader-title" class="font-serif text-3xl sm:text-4xl font-bold leading-tight tracking-tight">
+                    Chapter Title
+                </h1>
+
+                <!-- Optional Media / Companion Link (e.g., Video explanation or Audio) -->
+                <div id="ch-reader-media-wrap" class="hidden mt-5">
+                    <a id="ch-reader-media-link" href="#" target="_blank" rel="noopener noreferrer"
+                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs font-semibold shadow-sm transition-all">
+                        <i data-lucide="play-circle" class="w-4 h-4"></i>
+                        <span>Watch / Listen Companion Resource</span>
+                        <i data-lucide="external-link" class="w-3.5 h-3.5 opacity-80"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Chapter Body Content -->
+            <article id="ch-reader-content" dir="auto" class="font-reader text-lg sm:text-xl leading-relaxed space-y-5 whitespace-pre-line">
+                <!-- Populated dynamically -->
+            </article>
+
+            <!-- End of Chapter Footer Card -->
+            <div class="mt-12 pt-8 border-t border-current/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <button onclick="copyCurrentReaderUrl()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-current/20 text-xs font-semibold hover:bg-current/5 transition-colors flex items-center justify-center gap-2">
+                    <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                    Share Permanent Chapter Link
+                </button>
+                <button onclick="exitReaderMode()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-ink text-white dark:bg-zinc-100 dark:text-zinc-900 text-xs font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    Create Book QR Links
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 2: BOOK TABLE OF CONTENTS READER VIEW (#book=...)
+         ===================================================================== -->
+    <div id="book-toc-view" class="hidden min-h-screen flex-col">
+        <header class="w-full py-4 px-6 flex justify-between items-center border-b border-stone-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md">
+            <div class="flex items-center gap-2 text-xs font-semibold text-stone-600 dark:text-zinc-400">
+                <i data-lucide="book-open" class="w-4 h-4 text-terracotta-500"></i>
+                <span>Digital Book Index • Hamesha Ke Liye</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="toggleTheme()" class="p-2 rounded-xl hover:bg-stone-100 dark:hover:bg-zinc-800">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                </button>
+                <button onclick="exitReaderMode()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-zinc-800">
+                    Studio
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-grow max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+            <div class="bg-white dark:bg-zinc-900 rounded-3xl shadow-xl border border-stone-200/80 dark:border-zinc-800 overflow-hidden">
+                <div id="toc-banner" class="p-6 sm:p-8 text-white bg-terracotta-600">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/20 mb-4">
+                        <i data-lucide="layers" class="w-3.5 h-3.5"></i> Interactive Chapter Index
+                    </span>
+                    <h1 id="toc-book-title" class="font-serif text-2xl sm:text-4xl font-bold leading-tight">Book Title</h1>
+                    <p class="text-sm sm:text-base opacity-90 mt-1">by <span id="toc-book-author" class="font-semibold">Author</span></p>
+                </div>
+                <div class="p-6 sm:p-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">Chapters</h2>
+                        <button onclick="showReaderQrModal()" class="text-xs font-semibold text-terracotta-600 dark:text-terracotta-400 flex items-center gap-1 hover:underline">
+                            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Book QR
+                        </button>
+                    </div>
+                    <div id="toc-chapters-list" class="space-y-2.5">
+                        <!-- Dynamically populated chapter links -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 3: EXTERNAL URL LANDING VIEW (#data=... from Mode B)
+         ===================================================================== -->
+    <div id="external-reader-view" class="hidden min-h-screen flex-col justify-between">
+        <header class="w-full py-4 px-6 flex justify-between items-center border-b border-stone-200/70 dark:border-zinc-800/70 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md">
+            <div class="flex items-center gap-2 text-sm font-medium text-stone-600 dark:text-zinc-400">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+                <span>Permanent Digital Edition</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="toggleTheme()" class="p-2 rounded-xl hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                </button>
+                <button onclick="exitReaderMode()" class="text-xs font-medium px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-zinc-800 transition-colors flex items-center gap-1.5">
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Create Your Own
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-grow flex items-center justify-center p-4 sm:p-8">
+            <div class="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-stone-200/80 dark:border-zinc-800 overflow-hidden">
+                <div id="ext-reader-banner" class="h-32 sm:h-36 relative flex items-end p-6 sm:p-8 bg-terracotta-600">
+                    <span class="relative z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 text-white backdrop-blur-sm">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Permanent Link • Hamesha Ke Liye
+                    </span>
+                </div>
+                <div class="p-6 sm:p-8">
+                    <div id="ext-reader-isbn-wrap" class="hidden mb-2">
+                        <span id="ext-reader-isbn" class="text-xs font-mono uppercase tracking-wider px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-400"></span>
+                    </div>
+                    <h1 id="ext-reader-title" class="font-serif text-2xl sm:text-4xl font-bold leading-tight">Book Title</h1>
+                    <p class="text-base text-stone-600 dark:text-zinc-400 font-medium mt-1 mb-6">
+                        by <span id="ext-reader-author" class="text-ink dark:text-zinc-200">Author</span>
+                    </p>
+                    <p id="ext-reader-note" class="text-sm text-stone-600 dark:text-zinc-400 leading-relaxed mb-6 bg-stone-50 dark:bg-zinc-800/50 p-4 rounded-2xl hidden"></p>
+                    <div id="redirect-notice" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60">
+                        <div class="flex items-center justify-between text-xs font-semibold text-amber-800 dark:text-amber-300 mb-2">
+                            <span>Redirecting to book automatically...</span>
+                            <button onclick="cancelAutoRedirect()" class="underline">Stay here</button>
+                        </div>
+                        <div class="w-full bg-amber-200/60 h-1.5 rounded-full overflow-hidden">
+                            <div id="redirect-progress" class="bg-amber-600 h-full w-0 transition-all duration-1000 ease-linear"></div>
+                        </div>
+                    </div>
+                    <a id="ext-reader-cta" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-4 px-6 rounded-2xl text-white font-semibold text-base shadow-lg hover:opacity-95 transition-all flex items-center justify-center gap-2.5 bg-terracotta-600">
+                        <span>Open & Read Book</span>
+                        <i data-lucide="external-link" class="w-5 h-5"></i>
+                    </a>
+                    <div class="mt-4 pt-4 border-t border-stone-100 dark:border-zinc-800 flex gap-2">
+                        <button onclick="copyCurrentReaderUrl()" class="flex-1 py-2.5 px-4 rounded-xl text-xs font-medium bg-stone-100 dark:bg-zinc-800 flex items-center justify-center gap-1.5">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Link
+                        </button>
+                        <button onclick="showReaderQrModal()" class="py-2.5 px-4 rounded-xl text-xs font-medium bg-stone-100 dark:bg-zinc-800 flex items-center justify-center gap-1.5">
+                            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Show QR
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+        <footer class="py-5 text-center text-xs text-stone-500">Permanent URL Architecture • Hosted on GitHub Pages</footer>
+    </div>
+
+    <!-- Shared Reader QR Modal -->
+    <div id="reader-qr-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 rounded-3xl p-6 max-w-xs w-full shadow-2xl border border-stone-200 dark:border-zinc-800 text-center">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-semibold text-sm">Scan to Read on Mobile</h3>
+                <button onclick="closeReaderQrModal()" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="reader-modal-qr-container" class="bg-white p-4 rounded-2xl inline-flex items-center justify-center mx-auto border border-stone-200 mb-4"></div>
+            <p class="text-xs text-stone-500 dark:text-zinc-400">Permanent self-contained QR code. Works forever without any server.</p>
+        </div>
+    </div>
+
+
+    <!-- =====================================================================
+         VIEW 4: STUDIO / GENERATOR MODE (Default Workspace)
+         ===================================================================== -->
+    <div id="studio-view" class="flex-grow flex flex-col">
+        <!-- Header -->
+        <header class="sticky top-0 z-30 bg-paper/90 dark:bg-zinc-950/90 backdrop-blur-md border-b border-stone-200/80 dark:border-zinc-800">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-terracotta-500 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="book-open-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-serif font-bold text-lg sm:text-xl tracking-tight leading-none">
+                            BookLink <span class="text-terracotta-500">Forever</span>
+                        </h1>
+                        <p class="text-[11px] text-stone-500 dark:text-zinc-400 font-medium mt-0.5">
+                            Hamesha Ke Liye • Chapter-by-Chapter PDF/DOCX & QR Studio
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button onclick="openGithubGuide()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 hover:border-terracotta-500 transition-colors flex items-center gap-1.5">
+                        <i data-lucide="github" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">GitHub Guide</span>
+                    </button>
+                    <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 hover:border-terracotta-500 transition-colors" title="Toggle Theme">
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                        <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-stone-700"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+            
+            <!-- Mode Switcher Tabs -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                <div class="inline-flex p-1.5 rounded-2xl bg-stone-200/70 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 self-start">
+                    <button id="tab-mode-chapters" onclick="switchStudioMode('chapters')"
+                        class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 bg-white dark:bg-zinc-800 text-ink dark:text-white shadow-sm">
+                        <i data-lucide="file-text" class="w-4 h-4 text-terracotta-500"></i>
+                        <span>Upload Book (PDF / DOCX) → Chapter Links</span>
+                    </button>
+                    <button id="tab-mode-external" onclick="switchStudioMode('external')"
+                        class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-stone-600 dark:text-zinc-400 hover:text-ink dark:hover:text-white">
+                        <i data-lucide="link" class="w-4 h-4"></i>
+                        <span>External Book Link (Drive / URL)</span>
+                    </button>
+                </div>
+
+                <!-- Base URL Override Pill -->
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-medium text-stone-500 dark:text-zinc-400 hidden md:inline">Base URL:</span>
+                    <input type="url" id="global-base-url" placeholder="Auto-detects GitHub Pages URL..."
+                        class="px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-xs font-mono w-56 sm:w-64 focus:outline-none focus:border-terracotta-500"
+                        title="Optional: Enter your GitHub Pages URL (e.g. https://username.github.io/repo/) if generating locally">
+                </div>
+            </div>
+
+            <!-- ===============================================================
+                 MODE A: PDF / DOCX CHAPTER-BY-CHAPTER GENERATOR
+                 =============================================================== -->
+            <div id="mode-chapters-panel" class="space-y-8">
+                
+                <!-- Step 1: Upload & Book Metadata Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                    
+                    <!-- Drag & Drop Upload Box (7 cols) -->
+                    <div class="lg:col-span-7 bg-white dark:bg-zinc-900 rounded-3xl p-6 sm:p-8 shadow-sm border border-stone-200/80 dark:border-zinc-800 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-7 h-7 rounded-lg bg-terracotta-100 dark:bg-terracotta-500/20 text-terracotta-600 dark:text-terracotta-100 flex items-center justify-center text-xs font-bold">1</span>
+                                    <h2 class="font-serif text-xl font-bold">Upload Book Manuscript</h2>
+                                </div>
+                                <button type="button" onclick="loadSampleManuscript()" class="text-xs font-semibold text-terracotta-600 dark:text-terracotta-400 hover:underline">
+                                    Try Sample Multi-Chapter Book
+                                </button>
+                            </div>
+
+                            <!-- Dropzone -->
+                            <div id="dropzone" onclick="document.getElementById('file-input').click()"
+                                class="border-2 border-dashed border-stone-300 dark:border-zinc-700 hover:border-terracotta-500 dark:hover:border-terracotta-500 rounded-2xl p-8 text-center cursor-pointer transition-all bg-paper/60 dark:bg-zinc-950/50 group">
+                                <input type="file" id="file-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden">
+                                <div class="w-12 h-12 rounded-2xl bg-terracotta-50 dark:bg-terracotta-500/10 text-terracotta-500 mx-auto flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                                    <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                                </div>
+                                <p class="text-sm font-semibold text-ink dark:text-zinc-100">
+                                    Click to upload or drag & drop your <span class="text-terracotta-600 dark:text-terracotta-400">.PDF</span> or <span class="text-terracotta-600 dark:text-terracotta-400">.DOCX</span> book
+                                </p>
+                                <p class="text-xs text-stone-500 dark:text-zinc-400 mt-1.5">
+                                    100% private browser extraction • Automatically detects English, Hindi (अध्याय), Urdu & numbered chapters
+                                </p>
+                            </div>
+
+                            <!-- Parsing Progress Bar -->
+                            <div id="parse-progress-wrap" class="hidden mt-4 p-4 rounded-2xl bg-stone-50 dark:bg-zinc-800/70 border border-stone-200 dark:border-zinc-700">
+                                <div class="flex items-center justify-between text-xs font-semibold mb-2">
+                                    <span id="parse-status-text" class="flex items-center gap-2">
+                                        <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-terracotta-500"></i>
+                                        Extracting text & detecting chapters...
+                                    </span>
+                                    <span id="parse-percent">0%</span>
+                                </div>
+                                <div class="w-full h-2 rounded-full bg-stone-200 dark:bg-zinc-700 overflow-hidden">
+                                    <div id="parse-progress-bar" class="h-full bg-terracotta-500 transition-all duration-200" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Fallback / Re-Split Options -->
+                        <div class="mt-5 pt-4 border-t border-stone-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+                            <span class="text-stone-500 dark:text-zinc-400 font-medium">Need custom chapter splitting?</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="splitByPageInterval(5)" id="btn-split-pages" disabled
+                                    class="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 disabled:opacity-40 font-medium transition-colors">
+                                    Split Every 5 Pages
+                                </button>
+                                <button type="button" onclick="addNewEmptyChapter()"
+                                    class="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 font-medium transition-colors flex items-center gap-1">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Chapter Manually
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Book Metadata & QR Style Settings (5 cols) -->
+                    <div class="lg:col-span-5 bg-white dark:bg-zinc-900 rounded-3xl p-6 sm:p-8 shadow-sm border border-stone-200/80 dark:border-zinc-800 flex flex-col justify-between">
+                        <div class="space-y-4">
+                            <div class="flex items-center gap-2.5 mb-2">
+                                <span class="w-7 h-7 rounded-lg bg-terracotta-100 dark:bg-terracotta-500/20 text-terracotta-600 dark:text-terracotta-100 flex items-center justify-center text-xs font-bold">2</span>
+                                <h2 class="font-serif text-xl font-bold">Book & QR Preferences</h2>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400 mb-1.5">Book Title</label>
+                                    <input type="text" id="ch-book-title" value="My Digital Book" oninput="refreshAllChapterCards()"
+                                        class="w-full px-3.5 py-2.5 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-terracotta-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400 mb-1.5">Author Name</label>
+                                    <input type="text" id="ch-book-author" value="Author Name" oninput="refreshAllChapterCards()"
+                                        class="w-full px-3.5 py-2.5 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-terracotta-500">
+                                </div>
+                            </div>
+
+                            <!-- Encoding Density Mode -->
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400 mb-1.5">
+                                    QR Link Content Mode
+                                </label>
+                                <select id="ch-density-mode" onchange="refreshAllChapterCards()"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-xs font-semibold">
+                                    <option value="full" selected>Full Chapter Text in QR (Up to ~2,200 chars compressed)</option>
+                                    <option value="compact">Compact Excerpt Mode (First ~900 chars — Ultra-Crisp Print QR)</option>
+                                </select>
+                                <p class="text-[11px] text-stone-500 dark:text-zinc-400 mt-1">
+                                    LZ-String compresses chapter text directly into the URL hash so readers can read offline/online forever without a database.
+                                </p>
+                            </div>
+
+                            <!-- QR Colors & Export Resolution -->
+                            <div class="grid grid-cols-3 gap-2.5 pt-1">
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">QR Ink</label>
+                                    <div class="flex items-center gap-1.5 bg-paper dark:bg-zinc-800 p-1.5 rounded-xl border border-stone-200 dark:border-zinc-700">
+                                        <input type="color" id="ch-qr-fg" value="#18181B" onchange="refreshAllChapterCards()" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                                        <span class="text-[10px] font-mono">Ink</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">QR Paper</label>
+                                    <div class="flex items-center gap-1.5 bg-paper dark:bg-zinc-800 p-1.5 rounded-xl border border-stone-200 dark:border-zinc-700">
+                                        <input type="color" id="ch-qr-bg" value="#FFFFFF" onchange="refreshAllChapterCards()" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                                        <span class="text-[10px] font-mono">Paper</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase text-stone-500 mb-1">Export Size</label>
+                                    <select id="ch-qr-size" class="w-full h-[38px] px-2 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-xs font-semibold">
+                                        <option value="512" selected>512 px</option>
+                                        <option value="1024">1024 px</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Master TOC Link & Bulk ZIP Export -->
+                        <div class="mt-5 pt-4 border-t border-stone-100 dark:border-zinc-800 flex flex-col sm:flex-row gap-2.5">
+                            <button type="button" onclick="downloadAllChaptersZip()" id="btn-download-zip"
+                                class="flex-1 py-3 px-4 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="archive" class="w-4 h-4"></i>
+                                <span>Download All QRs (ZIP)</span>
+                            </button>
+                            <button type="button" onclick="copyMasterTocLink()"
+                                class="py-3 px-4 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-ink dark:text-zinc-200 font-semibold text-xs transition-all flex items-center justify-center gap-1.5"
+                                title="Copy a single Master Table of Contents link containing all chapters">
+                                <i data-lucide="list-tree" class="w-4 h-4"></i>
+                                <span>Master TOC Link</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Detected Chapters Grid -->
+                <section>
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-lg bg-terracotta-100 dark:bg-terracotta-500/20 text-terracotta-600 dark:text-terracotta-100 flex items-center justify-center text-xs font-bold">3</span>
+                            <div>
+                                <h2 class="font-serif text-xl sm:text-2xl font-bold">Chapter-by-Chapter Links & QR Codes</h2>
+                                <p class="text-xs text-stone-500 dark:text-zinc-400">Edit titles or content, preview the mobile reader, or download individual/bulk QR codes for printing.</p>
+                            </div>
+                        </div>
+                        <span id="chapter-count-badge" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800">
+                            0 Chapters Ready
+                        </span>
+                    </div>
+
+                    <!-- Chapters Container -->
+                    <div id="chapters-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                        <!-- Dynamically populated chapter cards -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- ===============================================================
+                 MODE B: EXTERNAL BOOK URL (Original Single-Book Mode)
+                 =============================================================== -->
+            <div id="mode-external-panel" class="hidden grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <!-- Left Form (7 cols) -->
+                <div class="lg:col-span-7 space-y-6">
+                    <section class="bg-white dark:bg-zinc-900 rounded-3xl p-6 sm:p-8 shadow-sm border border-stone-200/80 dark:border-zinc-800">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="font-serif text-xl font-bold">External Book Link Details</h3>
+                            <button type="button" onclick="fillSampleExternalBook()" class="text-xs font-semibold text-terracotta-600 hover:underline">Load Sample</button>
+                        </div>
+
+                        <form id="ext-book-form" class="space-y-4" onsubmit="event.preventDefault(); saveExternalToHistory();">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Book Title *</label>
+                                    <input type="text" id="ext-title" required placeholder="e.g., The Art of Clean Code" oninput="updateExternalOutput()"
+                                        class="w-full px-4 py-3 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Author Name *</label>
+                                    <input type="text" id="ext-author" required placeholder="e.g., Aarav Sharma" oninput="updateExternalOutput()"
+                                        class="w-full px-4 py-3 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Destination URL (Google Drive, PDF, Flipbook) *</label>
+                                <input type="url" id="ext-url" required placeholder="https://drive.google.com/file/d/..." oninput="updateExternalOutput()"
+                                    class="w-full px-4 py-3 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm">
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">ISBN / Edition</label>
+                                    <input type="text" id="ext-isbn" placeholder="Optional" oninput="updateExternalOutput()"
+                                        class="w-full px-4 py-3 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Accent Color</label>
+                                    <input type="color" id="ext-color" value="#C2593F" oninput="updateExternalOutput()"
+                                        class="h-11 w-full rounded-xl cursor-pointer bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 p-1">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Reader Note</label>
+                                <textarea id="ext-note" rows="2" placeholder="Optional welcome message..." oninput="updateExternalOutput()"
+                                    class="w-full px-4 py-2.5 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm"></textarea>
+                            </div>
+
+                            <div class="p-3.5 rounded-2xl bg-paper dark:bg-zinc-800/60 border border-stone-200 dark:border-zinc-700 flex items-center justify-between">
+                                <span class="text-xs font-semibold">Auto-Redirect to Destination URL (2.5s)</span>
+                                <input type="checkbox" id="ext-redirect" onchange="updateExternalOutput()" class="w-4 h-4 accent-terracotta-500">
+                            </div>
+
+                            <button type="submit" class="w-full py-3.5 rounded-2xl bg-ink dark:bg-terracotta-500 text-white font-semibold text-sm">
+                                Save to Local Library
+                            </button>
+                        </form>
+                    </section>
+
+                    <!-- Saved External Books -->
+                    <section class="bg-white dark:bg-zinc-900 rounded-3xl p-6 shadow-sm border border-stone-200/80 dark:border-zinc-800">
+                        <h3 class="font-serif text-lg font-bold mb-3">Saved External Links</h3>
+                        <div id="ext-history-list" class="space-y-2.5"></div>
+                    </section>
+                </div>
+
+                <!-- Right QR Output (5 cols) -->
+                <div class="lg:col-span-5 bg-white dark:bg-zinc-900 rounded-3xl p-6 sm:p-8 shadow-lg border border-stone-200/80 dark:border-zinc-800 lg:sticky lg:top-24">
+                    <h3 class="font-serif text-xl font-bold mb-4">Permanent Book QR</h3>
+                    <div class="flex flex-col items-center justify-center p-6 rounded-2xl bg-paper dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 mb-5">
+                        <div class="p-4 rounded-2xl bg-white shadow-sm">
+                            <div id="ext-qrcode"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-[11px] font-bold uppercase text-stone-500 mb-1">Permanent URL</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="ext-generated-url" readonly class="w-full px-3 py-2 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-xs font-mono">
+                            <button type="button" onclick="copyTextToClipboard(document.getElementById('ext-generated-url').value, 'Link copied!')" class="px-3.5 rounded-xl bg-terracotta-500 text-white">
+                                <i data-lucide="copy" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <button type="button" onclick="downloadSingleQR(document.getElementById('ext-generated-url').value, 'book-qr', 'png', 512, '#18181B', '#FFFFFF')" class="py-3 rounded-xl bg-ink dark:bg-zinc-100 text-white dark:text-ink font-semibold text-xs">
+                            Download PNG
+                        </button>
+                        <button type="button" onclick="downloadSingleQR(document.getElementById('ext-generated-url').value, 'book-qr', 'svg', 512, '#18181B', '#FFFFFF')" class="py-3 rounded-xl bg-stone-100 dark:bg-zinc-800 font-semibold text-xs">
+                            Download SVG
+                        </button>
+                    </div>
+                    <button type="button" onclick="previewExternalReader()" class="w-full py-3 rounded-xl border border-terracotta-500/40 text-terracotta-600 dark:text-terracotta-400 font-semibold text-xs">
+                        Test Live Landing Page
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="border-t border-stone-200/80 dark:border-zinc-800 py-6 px-4 text-center text-xs text-stone-500 dark:text-zinc-400">
+            <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+                <p>BookLink Forever • Zero-Backend Permanent Chapter Links & QR Codes</p>
+                <button onclick="downloadIndexHtml()" class="text-terracotta-600 dark:text-terracotta-400 hover:underline font-semibold flex items-center gap-1.5">
+                    <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>
+                    Download Ready-to-Push index.html for GitHub
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =====================================================================
+         MODAL: CHAPTER CONTENT & LINK EDITOR
+         ===================================================================== -->
+    <div id="chapter-editor-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-stone-200 dark:border-zinc-800 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-4 border-b border-stone-100 dark:border-zinc-800">
+                <div class="flex items-center gap-2.5">
+                    <span id="modal-ch-badge" class="px-2.5 py-1 rounded-lg bg-terracotta-100 dark:bg-terracotta-500/20 text-terracotta-600 dark:text-terracotta-100 text-xs font-bold">Chapter 1</span>
+                    <h3 class="font-serif text-lg font-bold">Edit Chapter Content</h3>
+                </div>
+                <button onclick="closeChapterEditor()" class="p-2 rounded-xl hover:bg-stone-100 dark:hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="py-4 space-y-4 overflow-y-auto flex-grow">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Chapter Title</label>
+                    <input type="text" id="edit-ch-title" class="w-full px-4 py-2.5 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm font-semibold">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">
+                        Optional Companion Video / Audio Link (YouTube, Drive Audio, etc.)
+                    </label>
+                    <input type="url" id="edit-ch-media" placeholder="https://youtube.com/watch?v=... (Shown as a button in reader)"
+                        class="w-full px-4 py-2.5 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-xs font-mono">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500">Chapter Text (Supports English, हिंदी, اردو)</label>
+                        <span id="edit-ch-stats" class="text-[11px] font-mono text-stone-500">0 chars • Optimal QR</span>
+                    </div>
+                    <textarea id="edit-ch-body" rows="10" oninput="updateEditorStats()" dir="auto"
+                        class="w-full px-4 py-3 rounded-xl bg-paper dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-sm font-reader leading-relaxed"></textarea>
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-stone-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+                <button type="button" onclick="mergeWithNextChapter()" id="btn-merge-next"
+                    class="px-3.5 py-2.5 rounded-xl bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="merge" class="w-3.5 h-3.5"></i> Merge with Next Chapter
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeChapterEditor()" class="px-4 py-2.5 rounded-xl text-xs font-semibold hover:bg-stone-100 dark:hover:bg-zinc-800">Cancel</button>
+                    <button type="button" onclick="saveChapterEdits()" class="px-5 py-2.5 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs font-semibold shadow-sm">
+                        Save & Update QR
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL: GITHUB PAGES HOSTING GUIDE
+         ===================================================================== -->
+    <div id="github-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-stone-200 dark:border-zinc-800">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-serif text-xl font-bold flex items-center gap-2">
+                    <i data-lucide="github" class="w-5 h-5"></i> GitHub Pages Hosting
+                </h3>
+                <button onclick="closeGithubGuide()" class="p-2 rounded-xl hover:bg-stone-100 dark:hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <ol class="space-y-2.5 list-decimal list-inside text-xs sm:text-sm text-stone-600 dark:text-zinc-300 bg-paper dark:bg-zinc-800/60 p-4 rounded-2xl mb-5">
+                <li>Upload this single <code class="font-mono font-bold">index.html</code> file to your GitHub repository.</li>
+                <li>Open <strong>Settings → Pages</strong> and deploy from the <code class="font-mono">main</code> branch.</li>
+                <li>Open your hosted GitHub Pages URL, upload any PDF or DOCX book, and download the chapter QR codes ZIP.</li>
+                <li>Every QR encodes <code class="font-mono">#ch=...</code> using LZ-String compression—working forever with zero backend!</li>
+            </ol>
+            <div class="flex gap-3">
+                <button onclick="downloadIndexHtml()" class="flex-1 py-3 rounded-xl bg-terracotta-500 text-white font-semibold text-xs">Download index.html</button>
+                <button onclick="closeGithubGuide()" class="px-5 py-3 rounded-xl bg-stone-100 dark:bg-zinc-800 font-semibold text-xs">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         APPLICATION JAVASCRIPT ENGINE
+         ===================================================================== -->
+    <script>
+        // Configure PDF.js worker
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // --- Global State ---
+        const EXT_STORAGE_KEY = 'booklink_ext_history_v2';
+        let chaptersState = []; // Array of { id, title, content, mediaUrl }
+        let extractedPagesCache = []; // Stores raw PDF pages for interval splitting
+        let editingChapterIndex = -1;
+        let readerFontSize = 19;
+        let redirectTimer = null;
+
+        // --- Toast Notification Helper ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error'
+                ? 'bg-red-600 text-white'
+                : 'bg-ink dark:bg-zinc-100 text-white dark:text-ink';
+            toast.className = `${bgClass} px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // --- Base URL Resolver ---
+        function getResolvedBaseUrl() {
+            const override = document.getElementById('global-base-url')?.value.trim();
+            if (override) return override;
+            const current = window.location.origin + window.location.pathname;
+            if (current.startsWith('about:') || current === 'null' || !current.startsWith('http')) {
+                return 'https://yourusername.github.io/book-qr/';
+            }
+            return current;
+        }
+
+        // --- LZ-String Compression Helpers for #ch= and #book= ---
+        function compressPayload(obj) {
+            try {
+                const json = JSON.stringify(obj);
+                return LZString.compressToEncodedURIComponent(json);
+            } catch (e) {
+                console.error('Compression error:', e);
+                return '';
+            }
+        }
+
+        function decompressPayload(str) {
+            try {
+                const json = LZString.decompressFromEncodedURIComponent(str);
+                if (!json) return null;
+                return JSON.parse(json);
+            } catch (e) {
+                console.error('Decompression error:', e);
+                return null;
+            }
+        }
+
+        // Legacy Base64 fallback for Mode B (#data=...)
+        function encodeLegacyBase64(obj) {
+            const bytes = new TextEncoder().encode(JSON.stringify(obj));
+            let bin = '';
+            bytes.forEach(b => bin += String.fromCharCode(b));
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function decodeLegacyBase64(str) {
+            try {
+                let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+                while (b64.length % 4) b64 += '=';
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                return JSON.parse(new TextDecoder().decode(bytes));
+            } catch {
+                return null;
+            }
+        }
+
+        // --- Theme Management ---
+        function initTheme() {
+            const saved = localStorage.getItem('booklink_theme');
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('booklink_theme', isDark ? 'dark' : 'light');
+        }
+
+        // --- Router: Handles #ch=..., #book=..., #data=..., or Studio ---
+        function checkRoute() {
+            const hash = window.location.hash;
+            if (hash.startsWith('#ch=')) {
+                const payload = decompressPayload(hash.slice(4));
+                if (payload && payload.c) {
+                    openChapterReaderView(payload);
+                    return;
+                }
+            } else if (hash.startsWith('#book=')) {
+                const payload = decompressPayload(hash.slice(6));
+                if (payload && Array.isArray(payload.chs)) {
+                    openBookTocView(payload);
+                    return;
+                }
+            } else if (hash.startsWith('#data=')) {
+                const payload = decodeLegacyBase64(hash.slice(6));
+                if (payload && payload.u) {
+                    openExternalReaderView(payload);
+                    return;
+                }
+            }
+            openStudioView();
+        }
+
+        function hideAllViews() {
+            ['chapter-reader-view', 'book-toc-view', 'external-reader-view', 'studio-view'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            });
+        }
+
+        function exitReaderMode() {
+            cancelAutoRedirect();
+            history.pushState('', document.title, window.location.pathname + window.location.search);
+            document.title = 'BookLink Forever | Permanent Chapter Links & QR Studio';
+            openStudioView();
+        }
+
+        // =====================================================================
+        // READER VIEW 1: DIGITAL CHAPTER READER (#ch=...)
+        // =====================================================================
+        function openChapterReaderView(data) {
+            hideAllViews();
+            const view = document.getElementById('chapter-reader-view');
+            view.classList.remove('hidden');
+            view.classList.add('flex');
+
+            const chNum = data.n || 1;
+            const chTitle = data.t || `Chapter ${chNum}`;
+            const bookTitle = data.b || 'Digital Book';
+            const author = data.a || 'Author';
+            const content = data.c || '';
+            const mediaUrl = data.m || '';
+
+            document.title = `${chTitle} — ${bookTitle}`;
+            document.getElementById('ch-reader-badge').textContent = `Ch. ${chNum}`;
+            document.getElementById('ch-reader-book-mini').textContent = bookTitle;
+            document.getElementById('ch-reader-book-title').textContent = bookTitle;
+            document.getElementById('ch-reader-author').textContent = author;
+            document.getElementById('ch-reader-title').textContent = chTitle;
+
+            const words = content.trim().split(/\s+/).filter(Boolean).length;
+            const mins = Math.max(1, Math.ceil(words / 200));
+            document.getElementById('ch-reader-readtime').innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5"></i> ${mins} min read (${words} words)`;
+
+            const contentEl = document.getElementById('ch-reader-content');
+            contentEl.textContent = content;
+            contentEl.style.fontSize = `${readerFontSize}px`;
+
+            const mediaWrap = document.getElementById('ch-reader-media-wrap');
+            if (mediaUrl && mediaUrl.startsWith('http')) {
+                document.getElementById('ch-reader-media-link').href = mediaUrl;
+                mediaWrap.classList.remove('hidden');
+            } else {
+                mediaWrap.classList.add('hidden');
+            }
+
+            setReaderSurface(localStorage.getItem('booklink_reader_surface') || 'light');
+            lucide.createIcons();
+        }
+
+        function adjustReaderFont(delta) {
+            readerFontSize = Math.min(28, Math.max(15, readerFontSize + delta));
+            document.getElementById('ch-reader-content').style.fontSize = `${readerFontSize}px`;
+        }
+
+        function setReaderSurface(surface) {
+            localStorage.setItem('booklink_reader_surface', surface);
+            const view = document.getElementById('chapter-reader-view');
+            const header = document.getElementById('ch-reader-header');
+            view.classList.remove('bg-paper', 'text-ink', 'bg-[#F4ECD8]', 'text-[#433422]', 'bg-zinc-950', 'text-zinc-100');
+            header.classList.remove('bg-white/90', 'bg-[#FAF4E6]/90', 'bg-zinc-900/90');
+
+            if (surface === 'sepia') {
+                view.classList.add('bg-[#F4ECD8]', 'text-[#433422]');
+                header.classList.add('bg-[#FAF4E6]/90');
+            } else if (surface === 'dark') {
+                view.classList.add('bg-zinc-950', 'text-zinc-100');
+                header.classList.add('bg-zinc-900/90');
+            } else {
+                view.classList.add('bg-paper', 'text-ink');
+                header.classList.add('bg-white/90');
+            }
+        }
+
+        // =====================================================================
+        // READER VIEW 2: MASTER BOOK TABLE OF CONTENTS (#book=...)
+        // =====================================================================
+        function openBookTocView(data) {
+            hideAllViews();
+            const view = document.getElementById('book-toc-view');
+            view.classList.remove('hidden');
+            view.classList.add('flex');
+
+            const bookTitle = data.b || 'Digital Book';
+            const author = data.a || 'Author';
+            document.title = `${bookTitle} — Table of Contents`;
+            document.getElementById('toc-book-title').textContent = bookTitle;
+            document.getElementById('toc-book-author').textContent = author;
+
+            const list = document.getElementById('toc-chapters-list');
+            list.innerHTML = data.chs.map((ch, idx) => {
+                const chPayload = compressPayload({
+                    n: idx + 1,
+                    t: ch.t,
+                    b: bookTitle,
+                    a: author,
+                    c: ch.c,
+                    m: ch.m || ''
+                });
+                return `
+                    <a href="#ch=${chPayload}" class="block p-4 rounded-2xl bg-paper dark:bg-zinc-800/70 border border-stone-200 dark:border-zinc-700 hover:border-terracotta-500 transition-all flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 h-8 rounded-xl bg-terracotta-100 dark:bg-terracotta-500/20 text-terracotta-600 dark:text-terracotta-100 font-bold text-xs flex items-center justify-center shrink-0">
+                                ${idx + 1}
+                            </span>
+                            <span class="font-serif font-semibold text-sm sm:text-base truncate">${escapeHtml(ch.t)}</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-stone-400 shrink-0"></i>
+                    </a>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // READER VIEW 3: EXTERNAL URL LANDING (#data=...)
+        // =====================================================================
+        function openExternalReaderView(data) {
+            hideAllViews();
+            const view = document.getElementById('external-reader-view');
+            view.classList.remove('hidden');
+            view.classList.add('flex');
+
+            document.title = `${data.t || 'Book'} — ${data.a || 'Author'}`;
+            document.getElementById('ext-reader-title').textContent = data.t || 'Untitled Book';
+            document.getElementById('ext-reader-author').textContent = data.a || 'Unknown Author';
+            const color = data.c || '#C2593F';
+            document.getElementById('ext-reader-banner').style.backgroundColor = color;
+            const cta = document.getElementById('ext-reader-cta');
+            cta.href = data.u || '#';
+            cta.style.backgroundColor = color;
+
+            const isbnWrap = document.getElementById('ext-reader-isbn-wrap');
+            if (data.i) {
+                document.getElementById('ext-reader-isbn').textContent = data.i;
+                isbnWrap.classList.remove('hidden');
+            } else {
+                isbnWrap.classList.add('hidden');
+            }
+
+            const noteEl = document.getElementById('ext-reader-note');
+            if (data.n) {
+                noteEl.textContent = data.n;
+                noteEl.classList.remove('hidden');
+            } else {
+                noteEl.classList.add('hidden');
+            }
+
+            const redirectNotice = document.getElementById('redirect-notice');
+            if (data.r && data.u && data.u.startsWith('http')) {
+                redirectNotice.classList.remove('hidden');
+                setTimeout(() => { document.getElementById('redirect-progress').style.width = '100%'; }, 50);
+                redirectTimer = setTimeout(() => { window.location.href = data.u; }, 2500);
+            } else {
+                redirectNotice.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function cancelAutoRedirect() {
+            if (redirectTimer) { clearTimeout(redirectTimer); redirectTimer = null; }
+            document.getElementById('redirect-notice')?.classList.add('hidden');
+        }
+
+        function showReaderQrModal() {
+            const modal = document.getElementById('reader-qr-modal');
+            const container = document.getElementById('reader-modal-qr-container');
+            container.innerHTML = '';
+            new QRCode(container, {
+                text: window.location.href,
+                width: 200,
+                height: 200,
+                colorDark: '#18181B',
+                colorLight: '#FFFFFF',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeReaderQrModal() {
+            const modal = document.getElementById('reader-qr-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyCurrentReaderUrl() {
+            copyTextToClipboard(window.location.href, 'Permanent link copied!');
+        }
+
+        // =====================================================================
+        // STUDIO MODE SWITCHING
+        // =====================================================================
+        function openStudioView() {
+            hideAllViews();
+            document.getElementById('studio-view').classList.remove('hidden');
+            if (chaptersState.length === 0) {
+                loadSampleManuscript(true);
+            } else {
+                refreshAllChapterCards();
+            }
+            updateExternalOutput();
+            renderExternalHistory();
+            lucide.createIcons();
+        }
+
+        function switchStudioMode(mode) {
+            const chPanel = document.getElementById('mode-chapters-panel');
+            const extPanel = document.getElementById('mode-external-panel');
+            const chTab = document.getElementById('tab-mode-chapters');
+            const extTab = document.getElementById('tab-mode-external');
+
+            const activeClasses = ['bg-white', 'dark:bg-zinc-800', 'text-ink', 'dark:text-white', 'shadow-sm'];
+            const inactiveClasses = ['text-stone-600', 'dark:text-zinc-400'];
+
+            if (mode === 'chapters') {
+                chPanel.classList.remove('hidden');
+                extPanel.classList.add('hidden');
+                extPanel.classList.remove('grid');
+                chTab.classList.add(...activeClasses);
+                chTab.classList.remove(...inactiveClasses);
+                extTab.classList.remove(...activeClasses);
+                extTab.classList.add(...inactiveClasses);
+            } else {
+                chPanel.classList.add('hidden');
+                extPanel.classList.remove('hidden');
+                extPanel.classList.add('grid');
+                extTab.classList.add(...activeClasses);
+                extTab.classList.remove(...inactiveClasses);
+                chTab.classList.remove(...activeClasses);
+                chTab.classList.add(...inactiveClasses);
+                updateExternalOutput();
+            }
+        }
+
+        // =====================================================================
+        // CLIENT-SIDE PDF & DOCX PARSING + SMART CHAPTER DETECTION ENGINE
+        // =====================================================================
+        const CHAPTER_REGEX = /^(?:(?:chapter|chap\.?|unit|part|lesson|module|section|अध्याय|पाठ|इकाई|भाग|باب)\s*(?:[0-9]+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|एक|दो|तीन|चार|पाँच)(?:\s*[:.\-–—]\s*.*)?$|(?:[0-9]{1,2}|[IVXLCDM]{1,5})\.\s+[A-Z\u0900-\u097F\u0600-\u06FF].{2,70})$/i;
+
+        function setParseProgress(visible, percent = 0, label = '') {
+            const wrap = document.getElementById('parse-progress-wrap');
+            if (!visible) {
+                wrap.classList.add('hidden');
+                return;
+            }
+            wrap.classList.remove('hidden');
+            document.getElementById('parse-progress-bar').style.width = `${percent}%`;
+            document.getElementById('parse-percent').textContent = `${percent}%`;
+            if (label) document.getElementById('parse-status-text').innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin text-terracotta-500"></i> ${label}`;
+            lucide.createIcons();
+        }
+
+        async function handleFileUpload(file) {
+            if (!file) return;
+            const fileName = file.name;
+            const cleanBookTitle = fileName.replace(/\.(pdf|docx)$/i, '').replace(/[_-]+/g, ' ');
+            document.getElementById('ch-book-title').value = cleanBookTitle;
+
+            try {
+                if (fileName.toLowerCase().endsWith('.pdf')) {
+                    await parsePdfFile(file);
+                } else if (fileName.toLowerCase().endsWith('.docx')) {
+                    await parseDocxFile(file);
+                } else {
+                    showToast('Please upload a valid .PDF or .DOCX file', 'error');
+                }
+            } catch (err) {
+                console.error('File parsing failed:', err);
+                setParseProgress(false);
+                showToast('Error reading file. Make sure it is not password-protected.', 'error');
+            }
+        }
+
+        // --- Parse PDF via PDF.js ---
+        async function parsePdfFile(file) {
+            setParseProgress(true, 10, 'Loading PDF document...');
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const totalPages = pdf.numPages;
+            extractedPagesCache = [];
+
+            for (let p = 1; p <= totalPages; p++) {
+                const page = await pdf.getPage(p);
+                const textContent = await page.getTextContent();
+                
+                // Group items by Y-coordinate to reconstruct clean lines
+                let lastY = null;
+                let pageLines = [];
+                let currentLine = '';
+
+                for (const item of textContent.items) {
+                    const y = Math.round(item.transform[5]);
+                    if (lastY !== null && Math.abs(y - lastY) > 6) {
+                        if (currentLine.trim()) pageLines.push(currentLine.trim());
+                        currentLine = item.str;
+                    } else {
+                        currentLine += (currentLine && !currentLine.endsWith(' ') ? ' ' : '') + item.str;
+                    }
+                    lastY = y;
+                }
+                if (currentLine.trim()) pageLines.push(currentLine.trim());
+
+                extractedPagesCache.push({
+                    pageNumber: p,
+                    lines: pageLines,
+                    text: pageLines.join('\n')
+                });
+
+                const pct = Math.min(90, Math.round((p / totalPages) * 85) + 10);
+                setParseProgress(true, pct, `Reading page ${p} of ${totalPages}...`);
+            }
+
+            document.getElementById('btn-split-pages').disabled = false;
+            detectChaptersFromLines(extractedPagesCache.flatMap(pg => pg.lines));
+            setParseProgress(false);
+        }
+
+        // --- Parse DOCX via Mammoth.js ---
+        async function parseDocxFile(file) {
+            setParseProgress(true, 25, 'Extracting DOCX structure & headings...');
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await mammoth.convertToHtml({ arrayBuffer });
+            setParseProgress(true, 75, 'Detecting chapter boundaries...');
+
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(result.value, 'text/html');
+            const blocks = Array.from(doc.body.children);
+
+            const detected = [];
+            let currentChapter = null;
+
+            blocks.forEach(el => {
+                const tag = el.tagName.toUpperCase();
+                const text = el.textContent.trim();
+                if (!text) return;
+
+                const isHeadingTag = (tag === 'H1' || tag === 'H2' || tag === 'H3');
+                const matchesPattern = CHAPTER_REGEX.test(text);
+
+                if (isHeadingTag || matchesPattern) {
+                    if (currentChapter && currentChapter.content.trim()) {
+                        detected.push(currentChapter);
+                    }
+                    currentChapter = {
+                        id: Date.now() + Math.random(),
+                        title: text,
+                        content: '',
+                        mediaUrl: ''
+                    };
+                } else {
+                    if (!currentChapter) {
+                        currentChapter = {
+                            id: Date.now() + Math.random(),
+                            title: 'Chapter 1: Introduction',
+                            content: '',
+                            mediaUrl: ''
+                        };
+                    }
+                    currentChapter.content += (currentChapter.content ? '\n\n' : '') + text;
+                }
+            });
+
+            if (currentChapter && currentChapter.content.trim()) {
+                detected.push(currentChapter);
+            }
+
+            extractedPagesCache = [];
+            document.getElementById('btn-split-pages').disabled = true;
+
+            if (detected.length > 0) {
+                chaptersState = detected;
+                showToast(`Detected ${detected.length} chapters from DOCX!`);
+            } else {
+                const plainText = doc.body.textContent.trim();
+                chaptersState = [{
+                    id: Date.now(),
+                    title: 'Chapter 1',
+                    content: plainText || 'No text content found in document.',
+                    mediaUrl: ''
+                }];
+                showToast('Imported DOCX as 1 chapter. You can split or add chapters manually.');
+            }
+
+            setParseProgress(false);
+            refreshAllChapterCards();
+        }
+
+        // --- Detect Chapters from Extracted PDF Lines ---
+        function detectChaptersFromLines(allLines) {
+            const detected = [];
+            let currentChapter = null;
+
+            for (const line of allLines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+
+                // Ignore standalone page numbers like "12" or "- 12 -"
+                if (/^[-–—]?\s*\d{1,4}\s*[-–—]?$/.test(trimmed)) continue;
+
+                if (trimmed.length <= 85 && CHAPTER_REGEX.test(trimmed)) {
+                    if (currentChapter && currentChapter.content.trim().length > 20) {
+                        detected.push(currentChapter);
+                    }
+                    currentChapter = {
+                        id: Date.now() + Math.random(),
+                        title: trimmed,
+                        content: '',
+                        mediaUrl: ''
+                    };
+                } else {
+                    if (!currentChapter) {
+                        currentChapter = {
+                            id: Date.now() + Math.random(),
+                            title: 'Chapter 1',
+                            content: '',
+                            mediaUrl: ''
+                        };
+                    }
+                    currentChapter.content += (currentChapter.content ? '\n' : '') + trimmed;
+                }
+            }
+
+            if (currentChapter && currentChapter.content.trim()) {
+                detected.push(currentChapter);
+            }
+
+            if (detected.length > 1) {
+                chaptersState = detected;
+                showToast(`Automatically detected ${detected.length} chapters!`);
+            } else if (extractedPagesCache.length > 0) {
+                // Fallback: Group every 4 pages if no explicit chapter headings were found
+                splitByPageInterval(4, true);
+            } else {
+                chaptersState = detected;
+            }
+
+            refreshAllChapterCards();
+        }
+
+        function splitByPageInterval(pagesPerChapter = 5, silent = false) {
+            if (!extractedPagesCache || extractedPagesCache.length === 0) {
+                showToast('Upload a PDF first to split by page intervals', 'error');
+                return;
+            }
+            const grouped = [];
+            for (let i = 0; i < extractedPagesCache.length; i += pagesPerChapter) {
+                const slice = extractedPagesCache.slice(i, i + pagesPerChapter);
+                const startPg = slice[0].pageNumber;
+                const endPg = slice[slice.length - 1].pageNumber;
+                grouped.push({
+                    id: Date.now() + Math.random(),
+                    title: startPg === endPg ? `Part ${grouped.length + 1} (Page ${startPg})` : `Part ${grouped.length + 1} (Pages ${startPg}–${endPg})`,
+                    content: slice.map(s => s.text).join('\n\n'),
+                    mediaUrl: ''
+                });
+            }
+            chaptersState = grouped;
+            refreshAllChapterCards();
+            if (!silent) showToast(`Split PDF into ${grouped.length} sections (${pagesPerChapter} pages each)`);
+        }
+
+        function addNewEmptyChapter() {
+            const nextNum = chaptersState.length + 1;
+            chaptersState.push({
+                id: Date.now() + Math.random(),
+                title: `Chapter ${nextNum}: New Chapter`,
+                content: 'Write or paste your chapter content here. Readers scanning this chapter QR code will read this text cleanly on their mobile phone.',
+                mediaUrl: ''
+            });
+            refreshAllChapterCards();
+            showToast(`Added Chapter ${nextNum}`);
+        }
+
+        function deleteChapter(index) {
+            chaptersState.splice(index, 1);
+            refreshAllChapterCards();
+            showToast('Chapter removed');
+        }
+
+        function updateChapterTitleInline(index, newTitle) {
+            if (chaptersState[index]) {
+                chaptersState[index].title = newTitle.trim() || `Chapter ${index + 1}`;
+                renderSingleChapterQr(index);
+            }
+        }
+
+        function loadSampleManuscript(silent = false) {
+            document.getElementById('ch-book-title').value = 'Modern India & Digital Craft';
+            document.getElementById('ch-book-author').value = 'Aarav Verma';
+            chaptersState = [
+                {
+                    id: 101,
+                    title: 'Chapter 1: The Philosophy of Permanent Books',
+                    content: 'Books have always outlived the tools used to print them. When we connect physical pages to digital companions using permanent URL encoding, every chapter becomes self-contained—requiring no external database, no subscription, and no fragile server.\n\nReaders can simply scan the QR code printed at the beginning of a chapter to read notes, translations, or extended essays on any smartphone.',
+                    mediaUrl: ''
+                },
+                {
+                    id: 102,
+                    title: 'अध्याय 2: डिजिटल युग में पठन संस्कृति',
+                    content: 'पुस्तकें केवल कागज और स्याही का संग्रह नहीं हैं, बल्कि वे विचारों की जीवंत यात्रा हैं। जब प्रत्येक अध्याय का अपना स्थायी क्यूआर कोड होता है, तो पाठक कहीं भी और कभी भी अपने मोबाइल पर उस अध्याय को सहजता से पढ़ सकते हैं।\n\nयह तकनीक बिना किसी सर्वर के सीधे लिंक में ही पूरे अध्याय को सुरक्षित रखती है।',
+                    mediaUrl: ''
+                },
+                {
+                    id: 103,
+                    title: 'Chapter 3: Designing for Print & Mobile',
+                    content: 'A great printed QR code balances data density with crisp contrast. By compressing text with LZ-String and rendering vector SVG or 1024px PNG codes, publishers ensure instant scanning even on matte book paper.',
+                    mediaUrl: ''
+                }
+            ];
+            refreshAllChapterCards();
+            if (!silent) showToast('Loaded sample 3-chapter bilingual book!');
+        }
+
+        // =====================================================================
+        // CHAPTER LINK & QR CARD RENDERING ENGINE
+        // =====================================================================
+        function buildChapterUrl(index) {
+            const ch = chaptersState[index];
+            const bookTitle = document.getElementById('ch-book-title').value.trim() || 'Digital Book';
+            const author = document.getElementById('ch-book-author').value.trim() || 'Author';
+            const densityMode = document.getElementById('ch-density-mode').value;
+
+            let textToEncode = ch.content || '';
+            if (densityMode === 'compact' && textToEncode.length > 900) {
+                textToEncode = textToEncode.slice(0, 900) + '...';
+            } else if (textToEncode.length > 2600) {
+                // Keep within practical QR code optical capacity (~2,953 bytes max)
+                textToEncode = textToEncode.slice(0, 2600) + '\n\n[End of QR Chapter Excerpt]';
+            }
+
+            const compressed = compressPayload({
+                n: index + 1,
+                t: ch.title,
+                b: bookTitle,
+                a: author,
+                c: textToEncode,
+                m: ch.mediaUrl || ''
+            });
+
+            return `${getResolvedBaseUrl()}#ch=${compressed}`;
+        }
+
+        function getQrDensityBadge(urlLength) {
+            if (urlLength <= 950) {
+                return { label: 'Optimal Print QR', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' };
+            } else if (urlLength <= 1850) {
+                return { label: 'Medium Density • Crisp', cls: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' };
+            } else {
+                return { label: 'Dense QR • Use 1024px Print', cls: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' };
+            }
+        }
+
+        function refreshAllChapterCards() {
+            const grid = document.getElementById('chapters-grid');
+            const badge = document.getElementById('chapter-count-badge');
+            badge.textContent = `${chaptersState.length} ${chaptersState.length === 1 ? 'Chapter' : 'Chapters'} Ready`;
+
+            if (chaptersState.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12 px-4 rounded-3xl border-2 border-dashed border-stone-200 dark:border-zinc-800 text-stone-400 text-sm">
+                        Upload a PDF or DOCX manuscript above, or click "Add Chapter Manually" to begin generating permanent chapter QR codes.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = chaptersState.map((ch, idx) => {
+                const words = (ch.content || '').trim().split(/\s+/).filter(Boolean).length;
+                const mins = Math.max(1, Math.ceil(words / 200));
+                const url = buildChapterUrl(idx);
+                const density = getQrDensityBadge(url.length);
+
+                return `
+                    <article class="bg-white dark:bg-zinc-900 rounded-3xl p-5 shadow-sm border border-stone-200/80 dark:border-zinc-800 flex flex-col justify-between transition-all hover:shadow-md">
+                        <div>
+                            <!-- Top Row: Chapter Number + Density + Delete -->
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <span class="px-2.5 py-1 rounded-lg bg-terracotta-100 dark:bg-terracotta-500/20 text-terracotta-700 dark:text-terracotta-100 text-xs font-bold">
+                                    Chapter ${idx + 1}
+                                </span>
+                                <div class="flex items-center gap-1.5">
+                                    <span id="ch-density-${idx}" class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${density.cls}">
+                                        ${density.label}
+                                    </span>
+                                    <button type="button" onclick="deleteChapter(${idx})" class="p-1.5 rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors" title="Delete Chapter">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Inline Editable Chapter Title -->
+                            <input type="text" value="${escapeHtml(ch.title)}" onchange="updateChapterTitleInline(${idx}, this.value)"
+                                class="w-full font-serif font-bold text-base bg-transparent border-b border-transparent hover:border-stone-300 focus:border-terracotta-500 focus:outline-none pb-1 mb-1.5 transition-colors"
+                                title="Click to rename chapter">
+
+                            <p class="text-[11px] text-stone-500 dark:text-zinc-400 mb-3">
+                                ${words} words • ~${mins} min read ${ch.mediaUrl ? '• <span class="text-terracotta-600 font-semibold">+ Media Link</span>' : ''}
+                            </p>
+
+                            <!-- Excerpt Preview -->
+                            <p dir="auto" class="text-xs text-stone-600 dark:text-zinc-400 line-clamp-2 bg-paper dark:bg-zinc-800/50 p-2.5 rounded-xl mb-4 font-reader">
+                                ${escapeHtml(ch.content.slice(0, 160))}...
+                            </p>
+
+                            <!-- Live Scannable QR Code -->
+                            <div class="flex flex-col items-center justify-center p-4 rounded-2xl bg-paper dark:bg-zinc-950 border border-stone-200/70 dark:border-zinc-800 mb-4">
+                                <div id="ch-qr-box-${idx}" class="p-2.5 rounded-xl bg-white shadow-xs"></div>
+                            </div>
+                        </div>
+
+                        <!-- Card Actions -->
+                        <div class="space-y-2">
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="openChapterEditor(${idx})"
+                                    class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit Text
+                                </button>
+                                <button type="button" onclick="previewChapterInReader(${idx})"
+                                    class="py-2 px-3 rounded-xl bg-terracotta-50 hover:bg-terracotta-100 dark:bg-terracotta-500/15 dark:hover:bg-terracotta-500/25 text-terracotta-700 dark:text-terracotta-100 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i> Preview
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" onclick="copyChapterLink(${idx})"
+                                    class="py-2 px-2 rounded-xl bg-ink dark:bg-zinc-100 text-white dark:text-ink text-[11px] font-semibold flex items-center justify-center gap-1 hover:opacity-90">
+                                    <i data-lucide="copy" class="w-3 h-3"></i> Link
+                                </button>
+                                <button type="button" onclick="downloadChapterQr(${idx}, 'png')"
+                                    class="py-2 px-2 rounded-xl border border-stone-200 dark:border-zinc-700 text-[11px] font-semibold flex items-center justify-center gap-1 hover:border-terracotta-500">
+                                    <i data-lucide="download" class="w-3 h-3"></i> PNG
+                                </button>
+                                <button type="button" onclick="downloadChapterQr(${idx}, 'svg')"
+                                    class="py-2 px-2 rounded-xl border border-stone-200 dark:border-zinc-700 text-[11px] font-semibold flex items-center justify-center gap-1 hover:border-terracotta-500">
+                                    <i data-lucide="file-code" class="w-3 h-3"></i> SVG
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            // Render QR canvases for each chapter
+            chaptersState.forEach((_, idx) => renderSingleChapterQr(idx));
+            lucide.createIcons();
+        }
+
+        function renderSingleChapterQr(index) {
+            const container = document.getElementById(`ch-qr-box-${index}`);
+            if (!container) return;
+            const url = buildChapterUrl(index);
+            const fg = document.getElementById('ch-qr-fg').value;
+            const bg = document.getElementById('ch-qr-bg').value;
+
+            container.style.backgroundColor = bg;
+            container.innerHTML = '';
+            new QRCode(container, {
+                text: url,
+                width: 148,
+                height: 148,
+                colorDark: fg,
+                colorLight: bg,
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            const densityBadge = document.getElementById(`ch-density-${index}`);
+            if (densityBadge) {
+                const d = getQrDensityBadge(url.length);
+                densityBadge.textContent = d.label;
+                densityBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-semibold ${d.cls}`;
+            }
+        }
+
+        function copyChapterLink(index) {
+            const url = buildChapterUrl(index);
+            copyTextToClipboard(url, `Chapter ${index + 1} permanent link copied!`);
+        }
+
+        function previewChapterInReader(index) {
+            const url = buildChapterUrl(index);
+            const hashPart = url.substring(url.indexOf('#'));
+            window.location.hash = hashPart;
+        }
+
+        function copyMasterTocLink() {
+            if (chaptersState.length === 0) {
+                showToast('Add or upload chapters first', 'error');
+                return;
+            }
+            const bookTitle = document.getElementById('ch-book-title').value.trim() || 'Digital Book';
+            const author = document.getElementById('ch-book-author').value.trim() || 'Author';
+            const compactChapters = chaptersState.map(ch => ({
+                t: ch.title,
+                c: (ch.content || '').slice(0, 1400),
+                m: ch.mediaUrl || ''
+            }));
+            const compressed = compressPayload({ b: bookTitle, a: author, chs: compactChapters });
+            const tocUrl = `${getResolvedBaseUrl()}#book=${compressed}`;
+            copyTextToClipboard(tocUrl, 'Master Book TOC link copied!');
+        }
+
+        // --- Individual & Bulk ZIP QR Downloads ---
+        function downloadChapterQr(index, format) {
+            const url = buildChapterUrl(index);
+            const size = parseInt(document.getElementById('ch-qr-size').value, 10) || 512;
+            const fg = document.getElementById('ch-qr-fg').value;
+            const bg = document.getElementById('ch-qr-bg').value;
+            const safeName = `Chapter-${String(index + 1).padStart(2, '0')}-${chaptersState[index].title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30)}`;
+            downloadSingleQR(url, safeName, format, size, fg, bg);
+        }
+
+        function downloadSingleQR(url, fileName, format, size, fg, bg) {
+            const tempDiv = document.createElement('div');
+            const tempQr = new QRCode(tempDiv, {
+                text: url,
+                width: size,
+                height: size,
+                colorDark: fg,
+                colorLight: bg,
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            setTimeout(() => {
+                if (format === 'png') {
+                    const canvas = tempDiv.querySelector('canvas');
+                    if (!canvas) return;
+                    const pad = Math.round(size * 0.08);
+                    const out = document.createElement('canvas');
+                    out.width = size + pad * 2;
+                    out.height = size + pad * 2;
+                    const ctx = out.getContext('2d');
+                    ctx.fillStyle = bg;
+                    ctx.fillRect(0, 0, out.width, out.height);
+                    ctx.drawImage(canvas, pad, pad);
+
+                    const a = document.createElement('a');
+                    a.download = `${fileName}.png`;
+                    a.href = out.toDataURL('image/png');
+                    a.click();
+                    showToast(`Downloaded ${fileName}.png`);
+                } else {
+                    const modules = tempQr._oQRCode.modules;
+                    const count = modules.length;
+                    const quiet = 2;
+                    const total = count + quiet * 2;
+                    let rects = '';
+                    for (let r = 0; r < count; r++) {
+                        for (let c = 0; c < count; c++) {
+                            if (modules[r][c]) {
+                                rects += `<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1" fill="${fg}"/>`;
+                            }
+                        }
+                    }
+                    const svg = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="${bg}"/>${rects}</svg>`;
+                    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.download = `${fileName}.svg`;
+                    a.href = blobUrl;
+                    a.click();
+                    URL.revokeObjectURL(blobUrl);
+                    showToast(`Downloaded ${fileName}.svg`);
+                }
+            }, 40);
+        }
+
+        async function downloadAllChaptersZip() {
+            if (chaptersState.length === 0) {
+                showToast('No chapters available to export', 'error');
+                return;
+            }
+            if (!window.JSZip) {
+                showToast('JSZip library is still loading. Try again in a second.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('btn-download-zip');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Building ZIP...</span>`;
+            lucide.createIcons();
+
+            try {
+                const zip = new JSZip();
+                const size = parseInt(document.getElementById('ch-qr-size').value, 10) || 512;
+                const fg = document.getElementById('ch-qr-fg').value;
+                const bg = document.getElementById('ch-qr-bg').value;
+                const bookSlug = (document.getElementById('ch-book-title').value.trim() || 'book').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+                let manifestLines = [`Book: ${document.getElementById('ch-book-title').value}`, `Author: ${document.getElementById('ch-book-author').value}`, `Generated: ${new Date().toLocaleString()}`, '----------------------------------------'];
+
+                for (let i = 0; i < chaptersState.length; i++) {
+                    const url = buildChapterUrl(i);
+                    const padNum = String(i + 1).padStart(2, '0');
+                    manifestLines.push(`Chapter ${padNum}: ${chaptersState[i].title}\nLink: ${url}\n`);
+
+                    const pngDataUrl = await generateQrPngDataUrl(url, size, fg, bg);
+                    const base64Data = pngDataUrl.split(',')[1];
+                    zip.file(`Chapter-${padNum}-QR.png`, base64Data, { base64: true });
+                }
+
+                zip.file('Chapter-Links-List.txt', manifestLines.join('\n'));
+                const content = await zip.generateAsync({ type: 'blob' });
+                const zipUrl = URL.createObjectURL(content);
+                const a = document.createElement('a');
+                a.href = zipUrl;
+                a.download = `${bookSlug}-all-chapter-qrs.zip`;
+                a.click();
+                URL.revokeObjectURL(zipUrl);
+                showToast(`Downloaded ZIP with ${chaptersState.length} Chapter QRs!`);
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to build ZIP archive', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons();
+            }
+        }
+
+        function generateQrPngDataUrl(url, size, fg, bg) {
+            return new Promise(resolve => {
+                const tempDiv = document.createElement('div');
+                new QRCode(tempDiv, {
+                    text: url,
+                    width: size,
+                    height: size,
+                    colorDark: fg,
+                    colorLight: bg,
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+                setTimeout(() => {
+                    const canvas = tempDiv.querySelector('canvas');
+                    const pad = Math.round(size * 0.08);
+                    const out = document.createElement('canvas');
+                    out.width = size + pad * 2;
+                    out.height = size + pad * 2;
+                    const ctx = out.getContext('2d');
+                    ctx.fillStyle = bg;
+                    ctx.fillRect(0, 0, out.width, out.height);
+                    ctx.drawImage(canvas, pad, pad);
+                    resolve(out.toDataURL('image/png'));
+                }, 30);
+            });
+        }
+
+        // =====================================================================
+        // CHAPTER EDITOR MODAL
+        // =====================================================================
+        function openChapterEditor(index) {
+            editingChapterIndex = index;
+            const ch = chaptersState[index];
+            document.getElementById('modal-ch-badge').textContent = `Chapter ${index + 1}`;
+            document.getElementById('edit-ch-title').value = ch.title;
+            document.getElementById('edit-ch-media').value = ch.mediaUrl || '';
+            document.getElementById('edit-ch-body').value = ch.content;
+            document.getElementById('btn-merge-next').style.display = index < chaptersState.length - 1 ? 'inline-flex' : 'none';
+            updateEditorStats();
+
+            const modal = document.getElementById('chapter-editor-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeChapterEditor() {
+            const modal = document.getElementById('chapter-editor-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            editingChapterIndex = -1;
+        }
+
+        function updateEditorStats() {
+            const text = document.getElementById('edit-ch-body').value;
+            const chars = text.length;
+            const status = chars <= 1200 ? 'Optimal QR' : chars <= 2600 ? 'Medium QR' : 'Will truncate at 2,600 chars';
+            document.getElementById('edit-ch-stats').textContent = `${chars} chars • ${status}`;
+        }
+
+        function saveChapterEdits() {
+            if (editingChapterIndex < 0) return;
+            chaptersState[editingChapterIndex].title = document.getElementById('edit-ch-title').value.trim() || `Chapter ${editingChapterIndex + 1}`;
+            chaptersState[editingChapterIndex].mediaUrl = document.getElementById('edit-ch-media').value.trim();
+            chaptersState[editingChapterIndex].content = document.getElementById('edit-ch-body').value;
+            closeChapterEditor();
+            refreshAllChapterCards();
+            showToast('Chapter updated & QR regenerated!');
+        }
+
+        function mergeWithNextChapter() {
+            if (editingChapterIndex < 0 || editingChapterIndex >= chaptersState.length - 1) return;
+            const currentTitle = document.getElementById('edit-ch-title').value.trim();
+            const currentBody = document.getElementById('edit-ch-body').value;
+            const nextCh = chaptersState[editingChapterIndex + 1];
+
+            chaptersState[editingChapterIndex].title = currentTitle;
+            chaptersState[editingChapterIndex].content = `${currentBody}\n\n${nextCh.title}\n${nextCh.content}`;
+            chaptersState.splice(editingChapterIndex + 1, 1);
+
+            closeChapterEditor();
+            refreshAllChapterCards();
+            showToast('Merged with next chapter!');
+        }
+
+        // =====================================================================
+        // MODE B: EXTERNAL URL MODE LOGIC
+        // =====================================================================
+        function getExternalFormData() {
+            return {
+                t: document.getElementById('ext-title').value.trim() || 'The Art of Clean Code',
+                a: document.getElementById('ext-author').value.trim() || 'Aarav Sharma',
+                u: document.getElementById('ext-url').value.trim() || 'https://github.com',
+                i: document.getElementById('ext-isbn').value.trim(),
+                c: document.getElementById('ext-color').value || '#C2593F',
+                n: document.getElementById('ext-note').value.trim(),
+                r: document.getElementById('ext-redirect').checked
+            };
+        }
+
+        function updateExternalOutput() {
+            const data = getExternalFormData();
+            const url = `${getResolvedBaseUrl()}#data=${encodeLegacyBase64(data)}`;
+            const urlInput = document.getElementById('ext-generated-url');
+            if (urlInput) urlInput.value = url;
+
+            const qrBox = document.getElementById('ext-qrcode');
+            if (qrBox) {
+                qrBox.innerHTML = '';
+                new QRCode(qrBox, {
+                    text: url,
+                    width: 190,
+                    height: 190,
+                    colorDark: '#18181B',
+                    colorLight: '#FFFFFF',
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            }
+        }
+
+        function fillSampleExternalBook() {
+            document.getElementById('ext-title').value = 'Gitanjali: Song Offerings';
+            document.getElementById('ext-author').value = 'Rabindranath Tagore';
+            document.getElementById('ext-url').value = 'https://www.gutenberg.org/ebooks/7164';
+            document.getElementById('ext-isbn').value = 'Classic Digital Edition';
+            document.getElementById('ext-note').value = 'A timeless collection of 103 prose poems.';
+            updateExternalOutput();
+        }
+
+        function previewExternalReader() {
+            const data = getExternalFormData();
+            window.location.hash = `data=${encodeLegacyBase64(data)}`;
+        }
+
+        function saveExternalToHistory() {
+            const data = getExternalFormData();
+            data.id = Date.now();
+            const list = JSON.parse(localStorage.getItem(EXT_STORAGE_KEY) || '[]');
+            list.unshift(data);
+            localStorage.setItem(EXT_STORAGE_KEY, JSON.stringify(list.slice(0, 20)));
+            renderExternalHistory();
+            showToast('Saved external book link!');
+        }
+
+        function renderExternalHistory() {
+            const container = document.getElementById('ext-history-list');
+            if (!container) return;
+            const list = JSON.parse(localStorage.getItem(EXT_STORAGE_KEY) || '[]');
+            if (list.length === 0) {
+                container.innerHTML = '<p class="text-xs text-stone-400">No saved external book links yet.</p>';
+                return;
+            }
+            container.innerHTML = list.map(item => `
+                <div class="p-3 rounded-xl bg-paper dark:bg-zinc-800/60 border border-stone-200 dark:border-zinc-700 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold truncate">${escapeHtml(item.t)}</p>
+                        <p class="text-[11px] text-stone-500 truncate">by ${escapeHtml(item.a)}</p>
+                    </div>
+                    <button type="button" onclick="loadExtItem(${item.id})" class="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-700 text-xs font-semibold border border-stone-200 dark:border-zinc-600">Load</button>
+                </div>
+            `).join('');
+        }
+
+        function loadExtItem(id) {
+            const item = JSON.parse(localStorage.getItem(EXT_STORAGE_KEY) || '[]').find(x => x.id === id);
+            if (!item) return;
+            document.getElementById('ext-title').value = item.t || '';
+            document.getElementById('ext-author').value = item.a || '';
+            document.getElementById('ext-url').value = item.u || '';
+            document.getElementById('ext-isbn').value = item.i || '';
+            document.getElementById('ext-color').value = item.c || '#C2593F';
+            document.getElementById('ext-note').value = item.n || '';
+            document.getElementById('ext-redirect').checked = Boolean(item.r);
+            updateExternalOutput();
+        }
+
+        // --- Shared Utilities ---
+        function copyTextToClipboard(text, msg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(msg);
+            } catch {
+                showToast('Please copy manually from the input box', 'error');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function openGithubGuide() {
+            const m = document.getElementById('github-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeGithubGuide() {
+            const m = document.getElementById('github-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function downloadIndexHtml() {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Downloaded index.html ready for GitHub Pages!');
+        }
+
+        // --- Drag & Drop & Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            checkRoute();
+
+            const fileInput = document.getElementById('file-input');
+            const dropzone = document.getElementById('dropzone');
+
+            fileInput.addEventListener('change', e => {
+                if (e.target.files && e.target.files[0]) handleFileUpload(e.target.files[0]);
+            });
+
+            dropzone.addEventListener('dragover', e => {
+                e.preventDefault();
+                dropzone.classList.add('border-terracotta-500', 'bg-terracotta-50/40');
+            });
+
+            dropzone.addEventListener('dragleave', () => {
+                dropzone.classList.remove('border-terracotta-500', 'bg-terracotta-50/40');
+            });
+
+            dropzone.addEventListener('drop', e => {
+                e.preventDefault();
+                dropzone.classList.remove('border-terracotta-500', 'bg-terracotta-50/40');
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    handleFileUpload(e.dataTransfer.files[0]);
+                }
+            });
+
+            document.getElementById('global-base-url').addEventListener('input', () => {
+                refreshAllChapterCards();
+                updateExternalOutput();
+            });
+
+            window.addEventListener('hashchange', checkRoute);
+        });
+    </script>
+</body>
+</html>
